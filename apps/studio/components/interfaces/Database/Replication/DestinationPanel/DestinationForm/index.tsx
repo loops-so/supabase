@@ -544,7 +544,6 @@ export const DestinationForm = ({
                   <PipelineConnectionSection
                     type={selectedType}
                     form={form}
-                    clusterId={clusterId}
                     regionField={regionField}
                   >
                     {destinationFields}

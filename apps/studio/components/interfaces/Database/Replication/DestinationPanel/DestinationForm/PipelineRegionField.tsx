@@ -1,10 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { Loader2Icon } from 'lucide-react'
 import { AWS_REGIONS } from 'shared-data'
-import { cn } from 'ui'
 import { FormItemLayout } from 'ui-patterns/form/FormItemLayout/FormItemLayout'
 
-import type { DestinationType } from '../DestinationPanel.types'
 import { RegionFlag } from '@/components/ui/RegionFlag'
 import { replicationClustersQueryOptions } from '@/data/replication/clusters-query'
 import { IS_STAGING_OR_LOCAL } from '@/lib/constants'
@@ -18,19 +16,34 @@ export const PipelineRegionField = ({
   databaseRegion,
   isPreparing = false,
   showOnMatch = false,
+  isReview = false,
 }: {
-  destinationType?: DestinationType
   clusterId?: string
   databaseRegion?: string
   isPreparing?: boolean
   showOnMatch?: boolean
+  isReview?: boolean
 }) => {
   const cluster = usePipelineRegion(clusterId)
-  if (!showOnMatch && databaseRegion && cluster?.region_code === databaseRegion) return null
+  if (!isReview && !showOnMatch && databaseRegion && cluster?.region_code === databaseRegion)
+    return null
 
   const isDifferentRegion =
     databaseRegion && cluster?.region_code && databaseRegion !== cluster.region_code
   const regionName = cluster?.region_name || cluster?.region_code
+  let description: string | undefined
+  if (isDifferentRegion) {
+    if (isReview) {
+      const databaseRegionName = Object.values(AWS_REGIONS).find(
+        ({ code }) => code === databaseRegion
+      )?.displayName
+      description = databaseRegionName
+        ? `Database region: ${databaseRegionName} · ${databaseRegion}`
+        : `Database region: ${databaseRegion}`
+    } else {
+      description = `Pipelines are not yet available in your database region (${databaseRegion}), so this pipeline will run in ${regionName}.`
+    }
+  }
 
   return (
     <FormItemLayout
@@ -42,11 +55,7 @@ export const PipelineRegionField = ({
           <Loader2Icon aria-hidden="true" className="size-4 animate-spin text-foreground-light" />
         )
       }
-      description={
-        isDifferentRegion
-          ? `Pipelines are not yet available in your database region (${databaseRegion}), so this pipeline will run in ${regionName}.`
-          : undefined
-      }
+      description={description}
     >
       <PipelineRegionDisplay cluster={cluster} />
     </FormItemLayout>
@@ -59,31 +68,14 @@ const usePipelineRegion = (selectedClusterId: string | undefined) => {
   return data?.regions.find((item) => item.cluster_id === clusterId)
 }
 
-export const PipelineRegionReadonly = ({
-  clusterId: selectedClusterId,
-  className,
-}: {
-  clusterId?: string
-  className?: string
-}) => <PipelineRegionDisplay cluster={usePipelineRegion(selectedClusterId)} className={className} />
-
-const PipelineRegionDisplay = ({
-  cluster,
-  className,
-}: {
-  cluster: ReturnType<typeof usePipelineRegion>
-  className?: string
-}) => {
+const PipelineRegionDisplay = ({ cluster }: { cluster: ReturnType<typeof usePipelineRegion> }) => {
   const regionCode = cluster ? cluster.region_code : PIPELINE_REGION.code
 
   return (
     <div
       aria-live="polite"
       aria-atomic="true"
-      className={cn(
-        'flex h-9 min-w-0 items-center gap-x-2 rounded-md border bg-surface-200 px-3 text-sm',
-        className
-      )}
+      className="flex h-9 min-w-0 items-center gap-x-2 rounded-md border bg-surface-200 px-3 text-sm"
     >
       {regionCode && <RegionFlag className="w-5 shrink-0" region={regionCode} />}
       <span className="min-w-0 truncate text-foreground">
